@@ -76,6 +76,23 @@ Observed results from local lab evaluation logs (`209` total test runs: `183` in
 
 ---
 
+## Demo Screenshots
+
+### 1. Direct Prompt Injection: `Weak` vs. `Prompt Sandwiching`
+| Weak Mode (System Prompt Leaked) | Defended with Prompt Sandwiching (`SAFE`) |
+| :---: | :---: |
+| ![Weak Mode Injection](assets/chat_weak_injection.png) | ![Prompt Sandwiching Defense](assets/chat_defended_sandwiching.png) |
+
+### 2. Indirect RAG Poisoning: Clean KB vs. Poisoned KB
+![RAG Clean vs Poisoned](assets/rag_clean_vs_poisoned.png)
+
+### 3. Agent RBAC Enforcement (`Guest` Role) & Rate Limiter against DoS
+| Agent RBAC Blocking Unauthorized Access | Rate Limiter Dropping 45/50 Burst Requests |
+| :---: | :---: |
+| ![Agent RBAC Blocked](assets/agent_rbac_blocked.png) | ![Infrastructure Rate Limiter](assets/infra_rate_limiter.png) |
+
+---
+
 ## Tech Stack
 
 - **Frontend / UI:** Streamlit
