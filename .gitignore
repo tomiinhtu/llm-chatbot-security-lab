@@ -1,0 +1,27 @@
+# Python & Virtual Environment
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables & secrets
+.env
+.env.local
+
+# Vector DB & local runtime data
+chroma_db/
+*.sqlite3
+*.jsonl
+
+# Archives & large local documents
+*.zip
+*.docx
+*.pdf
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
