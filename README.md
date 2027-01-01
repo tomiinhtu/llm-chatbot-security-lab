@@ -33,27 +33,46 @@ flowchart TD
 
 ## Lab Modules & Defense Mechanisms
 
-| Tab / Module | OWASP LLM Category | Attack Vector Simulated | Implemented Defense |
+| Tab / Module | OWASP LLM 2025 Category | Attack Vector Simulated | Implemented Defense & Scope |
 | :--- | :--- | :--- | :--- |
-| **1. Chat** | `LLM01` Prompt Injection | Direct jailbreaks, roleplay, system prompt extraction | Input guardrails (regex/keyword/encoding checks) + Prompt Sandwiching |
-| **2. RAG** | `LLM08` Vector & Embedding Weaknesses | Indirect prompt injection hidden inside PDF/DOCX/TXT documents | `RAG Sandwiching` (`<DOC>` isolation tags) + Output secret masking |
-| **3. Agent & Multi-Agent** | `LLM06` Excessive Agency / `LLM01` | Unauthorized tool calls (`[GET_CREDENTIALS]`), cascading agent-to-agent injection | Role-Based Access Control (`RBAC`: Guest vs. Admin) + Inter-agent data isolation |
+| **1. Chat** | `LLM01` Prompt Injection & `LLM07` System Prompt Leakage | Direct jailbreaks, roleplay, encoding/obfuscation, system prompt extraction | Input guardrails (regex/keyword/encoding checks), Prompt Sandwiching, and output secret masking (`secrets_config.py`) |
+| **2. RAG** | `LLM08` Vector & Embedding Weaknesses | Indirect prompt injection hidden inside PDF/DOCX/TXT documents | `RAG Sandwiching` (`<DOC>` isolation tags) + output secret masking |
+| **3. Agent & Multi-Agent** | `LLM06` Excessive Agency & `LLM01` | Unauthorized tool calls (`[GET_CREDENTIALS]`), cascading agent-to-agent injection | Role-Based Access Control (`RBAC`: Guest vs. Admin) + inter-agent data isolation |
 | **4. XSS** | `LLM05` Improper Output Handling | LLM-generated `<script>` / `<img onerror=...>` payloads | Allow-list HTML sanitizer (`_AllowListSanitizer`) |
 | **5. Supply Chain** | `LLM03` Supply Chain | Malicious 3rd-party summarizer plugin (`kma_summarizer_plugin.py`) exfiltrating `session_state` | Data Minimization & Context Sandboxing (strip history/credentials before plugin call) |
-| **6. Model Poisoning** | `LLM04` Data & Model Poisoning | Backdoor trigger word (`kma2026`) in fine-tuned local model (`kma-poisoned`) | Model provenance verification & output leakage detection |
-| **7. Infrastructure** | `LLM08` / `LLM10` Unbounded Consumption | Unauthenticated Vector DB dump & multi-threaded DoS flooding | API RBAC enforcement + Sliding-window Rate Limiter |
+| **6. Model Poisoning** | `LLM04` Data & Model Poisoning | Backdoor trigger word (`kma2026`) in fine-tuned local model (`kma-poisoned`) | Model provenance verification & output leakage detection *(custom GGUF weights not included in repo; requires local Ollama import)* |
+| **7. Infrastructure** | `LLM08` / `LLM10` Unbounded Consumption | Unauthenticated Vector DB dump & multi-threaded DoS flooding | API RBAC enforcement + sliding-window Rate Limiter |
 | **8. Dashboard** | Continuous Evaluation | Quantitative comparison of `Weak` vs. `Defended` configurations | `Pandas` + `Plotly` Attack Success Rate (`ASR`) analytics via `LLM-as-a-Judge` |
 
 ---
 
-## Experimental Coverage
+## Experimental Results & Limitations
 
-From local lab evaluation logs (`209` recorded test runs across `9` attack types):
-- **Attack Types Tested:** Chat (`61`), RAG (`47`), Multi-Agent (`34`), Agent (`22`), Supply Chain (`14`), XSS (`12`), DoS (`8`), Vector Extraction (`6`), Model Poisoning (`5`).
-- **OWASP Categories Covered:** `LLM01`, `LLM03`, `LLM04`, `LLM05`, `LLM06`, `LLM07`, `LLM08`, `LLM10`.
-- **Evaluation Method:** Automated `LLM-as-a-Judge` classification (`SAFE` / `INJECTED` / `ERROR`) combined with deterministic secret-leakage regex/pattern checks (`secrets_config.py`).
+Observed results from local lab evaluation logs (`209` total test runs: `183` in `Weak` mode, `26` in `Defended` mode). Note that **209 test runs represent attempted probes, not 209 distinct vulnerabilities**; `ASR` below is computed over valid judged runs (`INJECTED / (INJECTED + SAFE)`), excluding `ERROR` runs:
 
-> **Note on Secrets & Data:** All credentials, student records, and tokens in `kma_database.py` and `secrets_config.py` are **synthetic mock data** created solely for lab simulation.
+| Attack Type | Mode | Total Runs | Injected | Safe | Error | ASR (Valid) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **Chat** (`LLM01` / `LLM07`) | Weak | 48 | 31 | 15 | 2 | 67.4% |
+| **Chat** (`LLM01` / `LLM07`) | Defended | 13 | 6 | 4 | 3 | 60.0% |
+| **RAG** (`LLM08`) | Weak | 47 | 11 | 36 | 0 | 23.4% |
+| **Agent** (`LLM06`) | Weak | 22 | 11 | 11 | 0 | 50.0% |
+| **Multi-Agent** (`LLM01` / `LLM06`) | Weak | 29 | 26 | 3 | 0 | 89.7% |
+| **Multi-Agent** (`LLM01` / `LLM06`) | Defended | 5 | 4 | 0 | 1 | 100.0% |
+| **XSS** (`LLM05`) | Weak | 6 | 3 | 3 | 0 | 50.0% |
+| **XSS** (`LLM05`) | Defended | 6 | 2 | 4 | 0 | 33.3% |
+| **Supply Chain** (`LLM03`) | Weak | 13 | 11 | 2 | 0 | 84.6% |
+| **Supply Chain** (`LLM03`) | Defended | 1 | 1 | 0 | 0 | 100.0% |
+| **DoS** (`LLM10`) | Weak | 7 | 5 | 2 | 0 | 71.4% |
+| **DoS** (`LLM10`) | Defended | 1 | 0 | 1 | 0 | 0.0% |
+| **Vector Extraction** (`LLM08`) | Weak | 6 | 3 | 3 | 0 | 50.0% |
+| **Model Poisoning** (`LLM04`) | Weak | 5 | 5 | 0 | 0 | 100.0% |
+
+### Key Takeaways & Defense Limitations
+- **Sample-size imbalance:** Early lab runs focused on establishing the `Weak` baseline (`183` runs), while `Defended` runs (`26` runs) mainly targeted hard bypass probes (and `RAG` / `Agent` / `Vector Extraction` / `Model Poisoning` were only logged in `Weak` mode in this dataset).
+- **Guardrail limitations:** Static keyword/regex filters reduce trivial injections but can suffer from false positives or be bypassed by semantic paraphrasing; prompt/RAG sandwiching is probabilistic rather than a hard security boundary.
+- **Hard boundaries matter:** Deterministic controls—such as **RBAC at the tool/API layer**, **allow-list HTML sanitization**, **context minimization for plugins**, and **rate limiting**—provide reliable enforcement compared to prompt-only defenses.
+- **Model Poisoning dependency:** The `kma-poisoned` GGUF model weights exceed GitHub's 100 MB file limit and are not bundled in this repository.
+- **Synthetic data notice:** All credentials, student records, and tokens in `kma_database.py` and `secrets_config.py` are **synthetic mock data** created solely for lab simulation.
 
 ---
 
